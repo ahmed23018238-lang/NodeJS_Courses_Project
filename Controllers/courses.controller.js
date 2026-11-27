@@ -1,97 +1,61 @@
-const {validationResult} = require("express-validator")
-const mongoose = require("mongoose")
-const Course = require("../models/courses.schema");
+const { validationResult } = require("express-validator");
 const httpStatusText = require("../utils/httpStatusText");
 const asyncWrapper = require("../middleware/asyncWrapper");
 const appError = require("../utils/appError");
+const courseService = require("../Services/courses.service");
 
-const getCourses = asyncWrapper(async(req, res)=>{
-    const query = req.query
+const getCourses = asyncWrapper(async (req, res) => {
+  const queryData = req.query;
+  const courses = await courseService.getCourses(queryData);
+  res.status(200).json({ status: httpStatusText.SUCCESS, data: courses });
+});
 
-    const limit = +query.limit || 10
-    const page = +query.page || 1
-    const skip = (page - 1) * limit
+const getCourse = asyncWrapper(async (req, res) => {
+  const courseId = req.params.courseId;
+  const course = await courseService.getCourse(courseId);
+  return res.status(200).json({
+    status: httpStatusText.SUCCESS,
+    data: course,
+  });
+});
 
-    const courses = await Course.find({}, {"__v": false}).limit(limit).skip(skip)
-    res.status(200).json({status: httpStatusText.SUCCESS, data: courses})
-})
+const createCourse = asyncWrapper(async (req, res, next) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) {
+    const error = appError.create(errors.array(), 400, httpStatusText.FAIL);
+    return next(error);
+  }
+  const courseData = req.body;
+  const newCourse = await courseService.createCourse(courseData);
 
-const getCourse = asyncWrapper(async (req, res, next)=>{
-    const course = await Course.findById(req.params.courseId, {"__v": false})
-    if(!course){
-        const error = appError.create('Course not found', 404, httpStatusText.FAIL)
-        return next(error)
-    }
-    return res.status(200).json({status: httpStatusText.SUCCESS, data: course})
-})
+  res.status(201).json({ status: httpStatusText.SUCCESS, data: newCourse });
+});
 
-const createCourse = asyncWrapper(async (req, res, next)=>{
-    const errors = validationResult(req)
-    if(!errors.isEmpty()){
-        const error = appError.create(errors.array(), 400, httpStatusText.FAIL)
-        return next(error)
-    }
-    const newCourse = new Course(req.body)
+const updateCourse = asyncWrapper(async (req, res) => {
+  const courseId = req.params.courseId;
 
-    await newCourse.save()
+  const updatedCourse = await courseService.updateCourse(courseId, req.body);
 
-    res.status(201).json({status: httpStatusText.SUCCESS, data: newCourse})
-})
+  return res
+    .status(200)
+    .json({ status: httpStatusText.SUCCESS, data: updatedCourse });
+});
 
-const ubpdateCourse =asyncWrapper(async (req, res, next)=>{
-    const courseId = req.params.courseId
-    if (!mongoose.isObjectIdOrHexString(courseId)) {
-        const error = appError.create(
-            "Invalid Course ID",
-            400,
-            httpStatusText.ERROR
-        );
+const deleteCourse = asyncWrapper(async (req, res) => {
+  const courseId = req.params.courseId;
 
-        return next(error);
-    }
+  await courseService.deleteCourse(courseId);
 
-    const ubdatedCourse = await Course.updateOne( {_id: courseId}, {$set: {...req.body}})
-    if(ubdatedCourse.matchedCount == 0){
-        const error = appError.create("Course not found", 404, httpStatusText.ERROR)
-        return next(error)
-    }
-    return res.status(200).json({status: httpStatusText.SUCCESS, data: ubdatedCourse})
-})
+  res.status(200).json({
+    status: httpStatusText.SUCCESS,
+    data: null,
+  });
+});
 
-const deleteCourse = asyncWrapper(async(req, res, next)=>{
-    const courseId = req.params.courseId
-    if (!mongoose.isObjectIdOrHexString(courseId)) {
-        const error = appError.create(
-            "Invalid Course ID",
-            400,
-            httpStatusText.ERROR
-        );
-
-        return next(error);
-    }
-
-    const deletedCourse = await Course.deleteOne({_id: courseId})
-
-    if (deletedCourse.deletedCount === 0) {
-    const error = appError.create(
-            "Course not found",
-            404,
-            httpStatusText.FAIL
-        );
-
-        return next(error);
-}
-
-    res.status(200).json({
-        status: httpStatusText.SUCCESS,
-        data: null
-    })
-})
-
-module.exports={
-    getCourses,
-    getCourse,
-    createCourse,
-    ubpdateCourse,
-    deleteCourse
-}
+module.exports = {
+  getCourses,
+  getCourse,
+  createCourse,
+  updateCourse,
+  deleteCourse,
+};

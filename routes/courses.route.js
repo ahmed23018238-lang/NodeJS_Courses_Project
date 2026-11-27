@@ -13,7 +13,7 @@ router.route("/")
 
 router.route("/:courseId")
         .get(coursesController.getCourse)
-        .patch(verifyToken, allowedTo(userRoles.MANAGER), coursesController.ubpdateCourse)
+        .patch(verifyToken, allowedTo(userRoles.MANAGER), coursesController.updateCourse)
         .delete(verifyToken, allowedTo(userRoles.ADMIN, userRoles.MANAGER), coursesController.deleteCourse)
 
 module.exports = router
